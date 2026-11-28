@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Vida HA unofficial integration",
+        "description": "Connect to your vida (Dusun) gateway's local API.",
+        "data": {
+          "host": "Host or URL (e.g. 192.0.2.50)",
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Vida HA",
+        "description": "The gateway at {host} rejected the saved credentials. Enter its web-UI login again.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid username or password.",
+      "cannot_connect": "Failed to connect to the gateway."
+    },
+    "abort": {
+      "already_configured": "This gateway is already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vida HA options",
+        "data": {
+          "resync_seconds": "Full resync interval (seconds)"
+        }
+      }
+    }
+  }
+}
