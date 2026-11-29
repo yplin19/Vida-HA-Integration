@@ -74,6 +74,135 @@ New nodes are **auto‑included** as you pair them; excluded nodes are
    ends up at `config/custom_components/vida/`.
 2. **Restart Home Assistant.**
 
+### Option C — Home Assistant Container (Docker)
+
+The Docker ("Container") install of HA has no add‑on store, and HACS needs extra
+setup there. The simplest route is to keep HA's config folder on the host and copy
+the integration into it yourself.
+
+**1. Map the HA config folder to the host.** HA keeps everything under `/config`
+inside the container. Bind‑mount a host folder there, e.g. `ha-config/`:
+
+```yaml
+# docker-compose.yml
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: ghcr.io/home-assistant/home-assistant:stable
+    volumes:
+      - ./ha-config:/config          # host folder  →  container /config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    environment:
+      - TZ=Etc/UTC                   # set your own time zone
+    network_mode: host               # LAN access to the gateway + mDNS for HomeKit
+    privileged: true
+    restart: unless-stopped
+```
+
+Or with plain `docker run`:
+
+```sh
+docker run -d --name homeassistant --restart=unless-stopped --privileged \
+  --network=host -e TZ=Etc/UTC \
+  -v "$PWD/ha-config:/config" \
+  -v /etc/localtime:/etc/localtime:ro -v /run/dbus:/run/dbus:ro \
+  ghcr.io/home-assistant/home-assistant:stable
+```
+
+> Host networking behaves as expected on a **Linux** host. Docker Desktop on
+> macOS/Windows runs containers inside its own VM, so mDNS (HomeKit discovery)
+> won't reach your LAN from there.
+
+If HA is already running, find where its `/config` lives on the host:
+
+```sh
+docker inspect homeassistant \
+  --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
+```
+
+**2. Clone this repo and copy the component in** (run on the host, next to
+`ha-config/`):
+
+```sh
+git clone https://github.com/yplin19/Vida-HA-Integration.git
+mkdir -p ha-config/custom_components
+cp -R Vida-HA-Integration/custom_components/vida ha-config/custom_components/
+```
+
+No git? Download the repo ZIP from GitHub, extract it, and copy its
+`custom_components/vida/` folder the same way.
+
+> **Copy, don't symlink.** A symlink from `ha-config/custom_components/vida` to
+> a clone *outside* `ha-config/` won't resolve inside the container, because
+> the container can only see the mounted folder.
+
+**3. Check the folder structure.** The `vida` folder must sit **directly** under
+`custom_components/`, with `manifest.json` at its top level:
+
+```text
+ha-config/                        ← mounted as /config in the container
+├── configuration.yaml
+├── .storage/
+└── custom_components/
+    └── vida/                     ← the integration (domain "vida")
+        ├── __init__.py
+        ├── manifest.json
+        ├── api.py
+        ├── binary_sensor.py
+        ├── button.py
+        ├── config_flow.py
+        ├── const.py
+        ├── coordinator.py
+        ├── entity.py
+        ├── gateway.py
+        ├── light.py
+        ├── mapper.py
+        ├── number.py
+        ├── sensor.py
+        ├── strings.json
+        ├── switch.py
+        ├── brand/
+        │   ├── icon.png
+        │   ├── icon@2x.png
+        │   ├── logo.png
+        │   └── logo@2x.png
+        └── translations/
+            └── en.json
+```
+
+These are wrong and HA won't load them:
+
+```text
+custom_components/vida/vida/manifest.json                          ✗ one level too deep
+custom_components/Vida-HA-Integration/custom_components/vida/...   ✗ whole repo copied
+```
+
+To confirm the container sees the files:
+
+```sh
+docker exec homeassistant ls /config/custom_components/vida
+```
+
+**4. Restart the container**, then continue with [Setup](#setup):
+
+```sh
+docker restart homeassistant        # or: docker compose restart homeassistant
+```
+
+HA will log a warning that `vida` is a custom integration it hasn't tested. That
+warning is expected.
+
+**Updating:** pull the repo, copy the folder over again, and restart. Code changes
+need a full restart; reloading the integration isn't enough.
+
+```sh
+git -C Vida-HA-Integration pull
+rsync -a --delete --exclude __pycache__ \
+  Vida-HA-Integration/custom_components/vida/ ha-config/custom_components/vida/
+docker restart homeassistant
+```
+
 ---
 
 ## Setup
